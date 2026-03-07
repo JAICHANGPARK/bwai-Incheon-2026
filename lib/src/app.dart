@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'config/env.dart';
@@ -19,6 +21,7 @@ class _FridgeMealPlannerAppState extends State<FridgeMealPlannerApp> {
   void initState() {
     super.initState();
     _controller = MealPlannerController(env: EnvConfig.fromEnvironment());
+    unawaited(_controller.initialize());
   }
 
   @override

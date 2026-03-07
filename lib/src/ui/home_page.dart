@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:genui/genui.dart';
 
 import '../logic/meal_planner_controller.dart';
 import 'widgets/manual_meal_board.dart';
@@ -96,9 +97,7 @@ class _MealPlannerHomePageState extends State<MealPlannerHomePage> {
                                           widget.controller.env.hasApiKey,
                                     ),
                                     const SizedBox(height: 20),
-                                    ManualMealBoard(
-                                      plan: widget.controller.plan,
-                                    ),
+                                    _ResultBoard(controller: widget.controller),
                                     const SizedBox(height: 20),
                                     TracePanel(
                                       entries: widget.controller.traceEntries,
@@ -121,7 +120,7 @@ class _MealPlannerHomePageState extends State<MealPlannerHomePage> {
                                 hasApiKey: widget.controller.env.hasApiKey,
                               ),
                               const SizedBox(height: 20),
-                              ManualMealBoard(plan: widget.controller.plan),
+                              _ResultBoard(controller: widget.controller),
                               const SizedBox(height: 20),
                               TracePanel(
                                 entries: widget.controller.traceEntries,
@@ -346,8 +345,8 @@ class _ResultStageCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     hasApiKey
-                        ? 'Gemini key is ready. checkpoint-2에서 이 패널이 GenUI surface로 바뀝니다.'
-                        : 'API key를 넣으면 checkpoint-2부터 GenUI를 바로 시험할 수 있습니다.',
+                        ? 'Gemini key is ready. 이 브랜치에서는 manual board 대신 GenUI surface를 우선 사용합니다.'
+                        : 'API key를 넣으면 이 브랜치부터 GenUI surface를 바로 시험할 수 있습니다.',
                     style: Theme.of(context).textTheme.bodyLarge,
                   ),
                 ],
@@ -357,6 +356,44 @@ class _ResultStageCard extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _ResultBoard extends StatelessWidget {
+  const _ResultBoard({required this.controller});
+
+  final MealPlannerController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    if (controller.canRenderGenUi) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: GenUiSurface(
+            host: controller.genUiHost!,
+            surfaceId: controller.activeSurfaceId!,
+            defaultBuilder: (_) => const Center(
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: CircularProgressIndicator(),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (controller.isInitializingGenUi) {
+      return const Card(
+        child: Padding(
+          padding: EdgeInsets.all(32),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      );
+    }
+
+    return ManualMealBoard(plan: controller.plan);
   }
 }
 
