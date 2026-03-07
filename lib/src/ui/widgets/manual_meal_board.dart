@@ -3,9 +3,18 @@ import 'package:flutter/material.dart';
 import '../../models/meal_models.dart';
 
 class ManualMealBoard extends StatelessWidget {
-  const ManualMealBoard({super.key, required this.plan});
+  const ManualMealBoard({
+    super.key,
+    required this.plan,
+    required this.isBusy,
+    required this.onApplyRefine,
+    required this.onSelectMeal,
+  });
 
   final MealPlan plan;
+  final bool isBusy;
+  final ValueChanged<QuickAction> onApplyRefine;
+  final ValueChanged<String> onSelectMeal;
 
   @override
   Widget build(BuildContext context) {
@@ -29,12 +38,21 @@ class ManualMealBoard extends StatelessWidget {
               spacing: 10,
               runSpacing: 10,
               children: plan.quickActions
-                  .map((action) => Chip(label: Text(action.label)))
+                  .map(
+                    (action) => ActionChip(
+                      label: Text(action.label),
+                      onPressed: isBusy ? null : () => onApplyRefine(action),
+                    ),
+                  )
                   .toList(),
             ),
             const SizedBox(height: 20),
             for (final meal in plan.meals) ...<Widget>[
-              _MealPreviewCard(meal: meal),
+              _MealPreviewCard(
+                meal: meal,
+                isBusy: isBusy,
+                onSelectMeal: onSelectMeal,
+              ),
               const SizedBox(height: 14),
             ],
           ],
@@ -45,9 +63,15 @@ class ManualMealBoard extends StatelessWidget {
 }
 
 class _MealPreviewCard extends StatelessWidget {
-  const _MealPreviewCard({required this.meal});
+  const _MealPreviewCard({
+    required this.meal,
+    required this.isBusy,
+    required this.onSelectMeal,
+  });
 
   final MealOption meal;
+  final bool isBusy;
+  final ValueChanged<String> onSelectMeal;
 
   @override
   Widget build(BuildContext context) {
@@ -91,6 +115,11 @@ class _MealPreviewCard extends StatelessWidget {
             children: meal.ingredientsUsed
                 .map((ingredient) => Chip(label: Text(ingredient)))
                 .toList(),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.tonal(
+            onPressed: isBusy ? null : () => onSelectMeal(meal.id),
+            child: const Text('Pick this'),
           ),
         ],
       ),

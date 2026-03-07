@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:genui/genui.dart';
 import 'package:genui_google_generative_ai/genui_google_generative_ai.dart';
@@ -37,7 +39,7 @@ class MealPlannerController extends ChangeNotifier {
   bool _isLoading = false;
   bool _isInitializingGenUi = false;
   String? _statusMessage =
-      'checkpoint-3-adk: local preview 대신 flutter_adk agent가 plan을 생성합니다.';
+      'checkpoint-4-events: surface action과 manual fallback action이 모두 ADK rerun으로 연결됩니다.';
   String? _genUiError;
   final List<TraceEntry> _traceEntries;
   final List<String> _surfaceIds = <String>[];
@@ -62,7 +64,7 @@ class MealPlannerController extends ChangeNotifier {
     if (!env.hasApiKey || _conversation != null || _isInitializingGenUi) {
       if (!env.hasApiKey) {
         _statusMessage =
-            'GEMINI_API_KEY가 없어서 현재는 sample plan fallback으로 동작합니다. checkpoint-3을 체험하려면 --dart-define=GEMINI_API_KEY=... 로 실행하세요.';
+            'GEMINI_API_KEY가 없어서 현재는 sample fallback plan으로 동작합니다. checkpoint-4의 action rerun은 manual board에서도 체험할 수 있습니다.';
         notifyListeners();
       }
       return;
@@ -76,7 +78,9 @@ class MealPlannerController extends ChangeNotifier {
       final catalog = buildMealCatalog();
       final processor = MealActionMessageProcessor(
         catalogs: <Catalog>[catalog],
-        onUserAction: _handlePendingUserAction,
+        onUserAction: (event) {
+          unawaited(_handleUserAction(event));
+        },
       );
       final generator = GoogleGenerativeAiContentGenerator(
         catalog: catalog,
@@ -115,7 +119,7 @@ class MealPlannerController extends ChangeNotifier {
         ),
       );
       _statusMessage =
-          'GenUI surface 요청을 보냈습니다. 이제 버튼을 누르면 ADK runner가 meal plan을 생성합니다.';
+          'GenUI surface 요청을 보냈습니다. 이제 quick action과 meal selection이 모두 ADK rerun으로 이어집니다.';
     } catch (error) {
       _genUiError = '$error';
       _statusMessage = 'GenUI 초기화에 실패했습니다. manual fallback을 유지합니다.';
@@ -163,39 +167,164 @@ class MealPlannerController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void applyQuickAction(QuickAction action) {
+    if (_isLoading) {
+      return;
+    }
+    unawaited(
+      _handleUserAction(
+        UserActionEvent(
+          name: 'apply_refine',
+          sourceComponentId: 'manual_board',
+          context: <String, Object?>{
+            'actionId': action.id,
+            'deltaPrompt': action.deltaPrompt,
+          },
+        ),
+      ),
+    );
+  }
+
+  void selectMeal(String mealId) {
+    if (_isLoading) {
+      return;
+    }
+    unawaited(
+      _handleUserAction(
+        UserActionEvent(
+          name: 'select_meal',
+          sourceComponentId: 'manual_board',
+          context: <String, Object?>{'mealId': mealId},
+        ),
+      ),
+    );
+  }
+
   Future<void> planMeals() async {
+    await _runPlanner(
+      sourcePhase: 'manual',
+      message: 'Planner run requested.',
+      details:
+          'ingredients="${_request.ingredients}", mood="${_request.mood}", time=${_request.timeBudget}',
+    );
+  }
+
+  Future<void> _handleUserAction(UserActionEvent event) async {
+    final context = event.context;
+    switch (event.name) {
+      case 'apply_refine':
+        final actionId = context['actionId'] as String? ?? 'refine';
+        final deltaPrompt = context['deltaPrompt'] as String? ?? '';
+        _request = _requestForRefine(actionId, deltaPrompt);
+        notifyListeners();
+        await _runPlanner(
+          deltaPrompt: deltaPrompt,
+          sourcePhase: 'event',
+          message: 'Applying refine: $actionId',
+          details: 'source=${event.sourceComponentId}, delta="$deltaPrompt"',
+        );
+      case 'select_meal':
+        final mealId = context['mealId'] as String? ?? '';
+        final selectedMeal = _mealById(mealId);
+        if (selectedMeal == null) {
+          _appendTrace(
+            TraceEntry(
+              phase: 'event-error',
+              message: 'Unknown meal selection ignored.',
+              details: 'mealId=$mealId',
+            ),
+          );
+          _statusMessage = '선택한 메뉴를 찾지 못해서 기존 plan을 유지합니다.';
+          notifyListeners();
+          return;
+        }
+        _request = _requestForSelectedMeal(selectedMeal);
+        notifyListeners();
+        await _runPlanner(
+          deltaPrompt:
+              'Make "${selectedMeal.name}" the lead recommendation and keep the other options close in vibe and pantry usage.',
+          selectedMealId: selectedMeal.id,
+          sourcePhase: 'event',
+          message: 'Selecting meal: ${selectedMeal.name}',
+          details:
+              'source=${event.sourceComponentId}, mealId=${selectedMeal.id}',
+        );
+      default:
+        _appendTrace(
+          TraceEntry(
+            phase: 'event-ignored',
+            message: 'Ignored unsupported action ${event.name}.',
+            details: '$context',
+          ),
+        );
+        _statusMessage = '지원하지 않는 액션이라 기존 plan을 유지합니다.';
+        notifyListeners();
+    }
+  }
+
+  Future<void> _runPlanner({
+    String? deltaPrompt,
+    String? selectedMealId,
+    required String sourcePhase,
+    required String message,
+    required String details,
+  }) async {
+    _traceEntries
+      ..clear()
+      ..add(TraceEntry(phase: sourcePhase, message: message, details: details));
+
     if (!env.hasApiKey) {
-      _plan = buildShellPreviewPlan(_request);
+      _plan = _buildFallbackPlan(
+        deltaPrompt: deltaPrompt,
+        selectedMealId: selectedMealId,
+      );
       _syncDataModel();
-      _statusMessage =
-          'API key가 없어 sample fallback plan을 갱신했습니다. 실제 ADK flow는 key 설정 후 실행됩니다.';
+      _statusMessage = deltaPrompt == null && selectedMealId == null
+          ? 'API key가 없어 sample fallback plan을 갱신했습니다. 실제 ADK flow는 key 설정 후 실행됩니다.'
+          : 'API key가 없어 local fallback plan으로 액션을 반영했습니다.';
+      _appendTrace(
+        TraceEntry(
+          phase: 'fallback',
+          message: 'Local fallback updated.',
+          details:
+              'selectedMealId=$selectedMealId, delta=${deltaPrompt ?? '-'}',
+        ),
+      );
       notifyListeners();
       return;
     }
 
-    _traceEntries.clear();
     _isLoading = true;
-    _statusMessage = 'flutter_adk runner가 냉장고 재료를 분석하는 중입니다.';
+    _statusMessage = deltaPrompt == null && selectedMealId == null
+        ? 'flutter_adk runner가 냉장고 재료를 분석하는 중입니다.'
+        : 'surface action을 반영해서 flutter_adk runner를 다시 실행하는 중입니다.';
     notifyListeners();
 
     try {
-      _plan = await _agentService.planMeals(_request);
+      final generatedPlan = await _agentService.planMeals(
+        _request,
+        deltaPrompt: deltaPrompt,
+      );
+      _plan = _promoteMeal(generatedPlan, selectedMealId);
       _syncDataModel();
       _statusMessage = canRenderGenUi
-          ? 'ADK가 만든 plan을 GenUI surface에 반영했습니다.'
-          : 'ADK plan을 생성했고 manual fallback으로 표시합니다.';
+          ? 'ADK rerun 결과를 GenUI surface에 반영했습니다.'
+          : 'ADK rerun 결과를 manual fallback board로 표시합니다.';
       _appendTrace(
-        const TraceEntry(
-          phase: 'next',
-          message: 'Event wiring is still pending.',
+        TraceEntry(
+          phase: 'event-applied',
+          message: 'Action applied to planner state.',
           details:
-              '다음 브랜치에서 apply_refine/select_meal 이벤트를 실제 ADK rerun으로 연결합니다.',
+              'selectedMealId=$selectedMealId, delta=${deltaPrompt ?? 'base-request'}',
         ),
       );
     } catch (error) {
-      _plan = buildShellPreviewPlan(_request);
+      _plan = _buildFallbackPlan(
+        deltaPrompt: deltaPrompt,
+        selectedMealId: selectedMealId,
+      );
       _syncDataModel();
-      _statusMessage = 'ADK 실행에 실패해서 sample fallback plan으로 되돌렸습니다.';
+      _statusMessage = 'ADK 실행에 실패해서 local fallback plan으로 전환했습니다.';
       _appendTrace(
         TraceEntry(
           phase: 'adk-error',
@@ -209,17 +338,101 @@ class MealPlannerController extends ChangeNotifier {
     }
   }
 
-  void _handlePendingUserAction(UserActionEvent event) {
-    _appendTrace(
-      TraceEntry(
-        phase: 'event-pending',
-        message: 'Captured ${event.name}.',
-        details: 'event wiring은 checkpoint-4에서 연결합니다. context=${event.context}',
-      ),
+  MealRequest _requestForRefine(String actionId, String deltaPrompt) {
+    var updated = _request;
+
+    if (actionId.contains('faster') || deltaPrompt.contains('빠른')) {
+      final nextBudget = (_request.timeBudget - 5).clamp(10, 40);
+      updated = updated.copyWith(timeBudget: nextBudget.toInt());
+    }
+    if (actionId.contains('hearty') || deltaPrompt.contains('든든')) {
+      updated = updated.copyWith(mood: _appendMoodHint(updated.mood, '더 든든하게'));
+    }
+    if (actionId.contains('spicy') || deltaPrompt.contains('매콤')) {
+      updated = updated.copyWith(
+        mood: _appendMoodHint(updated.mood, '조금 더 매콤하게'),
+      );
+    }
+    if (actionId.contains('no-shopping') || deltaPrompt.contains('추가')) {
+      updated = updated.copyWith(
+        mood: _appendMoodHint(updated.mood, '추가 구매 없이'),
+      );
+    }
+
+    return updated;
+  }
+
+  MealRequest _requestForSelectedMeal(MealOption meal) {
+    return _request.copyWith(
+      mood: _appendMoodHint(_request.mood, '${meal.name} 중심'),
     );
-    _statusMessage =
-        '사용자 액션은 캡처됐지만 아직 처리되지는 않습니다. checkpoint-4에서 ADK rerun에 연결합니다.';
-    notifyListeners();
+  }
+
+  String _appendMoodHint(String mood, String hint) {
+    if (mood.contains(hint)) {
+      return mood;
+    }
+    return '$mood, $hint';
+  }
+
+  MealOption? _mealById(String mealId) {
+    for (final meal in _plan.meals) {
+      if (meal.id == mealId) {
+        return meal;
+      }
+    }
+    return null;
+  }
+
+  MealPlan _buildFallbackPlan({String? deltaPrompt, String? selectedMealId}) {
+    final promoted = _promoteMeal(
+      buildShellPreviewPlan(_request),
+      selectedMealId,
+    );
+
+    MealOption? selectedMeal;
+    for (final meal in promoted.meals) {
+      if (meal.id == selectedMealId) {
+        selectedMeal = meal;
+        break;
+      }
+    }
+
+    final summarySuffix = switch ((deltaPrompt, selectedMeal)) {
+      (final prompt?, _) when prompt.isNotEmpty =>
+        '리파인: ${prompt.replaceAll('.', '')}',
+      (_, final meal?) => '선택 중심: ${meal.name}',
+      _ => null,
+    };
+
+    if (summarySuffix == null) {
+      return promoted;
+    }
+
+    return promoted.copyWith(summary: '${promoted.summary} $summarySuffix');
+  }
+
+  MealPlan _promoteMeal(MealPlan plan, String? selectedMealId) {
+    if (selectedMealId == null) {
+      return plan;
+    }
+
+    final selectedIndex = plan.meals.indexWhere((meal) {
+      return meal.id == selectedMealId;
+    });
+    if (selectedIndex <= 0) {
+      return plan;
+    }
+
+    final reorderedMeals = <MealOption>[
+      plan.meals[selectedIndex],
+      ...plan.meals.take(selectedIndex),
+      ...plan.meals.skip(selectedIndex + 1),
+    ];
+    return plan.copyWith(
+      title: '${reorderedMeals.first.name} 중심 추천',
+      meals: reorderedMeals,
+    );
   }
 
   void _onSurfaceAdded(SurfaceAdded update) {

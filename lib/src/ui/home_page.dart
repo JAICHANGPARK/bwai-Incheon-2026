@@ -27,13 +27,31 @@ class _MealPlannerHomePageState extends State<MealPlannerHomePage> {
     _moodController = TextEditingController(
       text: widget.controller.request.mood,
     );
+    widget.controller.addListener(_syncTextControllers);
   }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_syncTextControllers);
     _ingredientsController.dispose();
     _moodController.dispose();
     super.dispose();
+  }
+
+  void _syncTextControllers() {
+    final request = widget.controller.request;
+    if (_ingredientsController.text != request.ingredients) {
+      _ingredientsController.value = _ingredientsController.value.copyWith(
+        text: request.ingredients,
+        selection: TextSelection.collapsed(offset: request.ingredients.length),
+      );
+    }
+    if (_moodController.text != request.mood) {
+      _moodController.value = _moodController.value.copyWith(
+        text: request.mood,
+        selection: TextSelection.collapsed(offset: request.mood.length),
+      );
+    }
   }
 
   @override
@@ -73,7 +91,7 @@ class _MealPlannerHomePageState extends State<MealPlannerHomePage> {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'checkpoint-3-adk입니다. 입력값을 기반으로 flutter_adk agent가 local recipe tools를 호출하고, 결과는 GenUI surface 또는 manual fallback board로 반영됩니다.',
+                          'checkpoint-4-events입니다. refine action과 meal selection이 이제 실제 request 변경과 ADK rerun으로 이어지고, manual fallback board도 같은 액션을 공유합니다.',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 24),
@@ -205,7 +223,7 @@ class _ComposerPanel extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              '이 단계에서는 ADK 러너까지 연결합니다. 버튼을 누르면 현재 재료와 무드를 바탕으로 local tool 호출을 거쳐 structured meal plan을 생성합니다.',
+              '이 단계에서는 이벤트 루프까지 닫습니다. 버튼, quick action, meal 선택 모두 같은 planner 실행 경로를 타고 request와 plan을 함께 갱신합니다.',
               style: Theme.of(context).textTheme.bodyLarge,
             ),
             const SizedBox(height: 18),
@@ -299,9 +317,7 @@ class _ComposerPanel extends StatelessWidget {
             const SizedBox(height: 24),
             FilledButton(
               onPressed: controller.isLoading ? null : controller.planMeals,
-              child: Text(
-                controller.isLoading ? 'Planning tonight…' : 'Run ADK Planner',
-              ),
+              child: Text(controller.isLoading ? 'Replanning…' : 'Run Planner'),
             ),
           ],
         ),
@@ -343,8 +359,8 @@ class _ResultStageCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     hasApiKey
-                        ? 'Gemini key is ready. 이 브랜치에서는 ADK가 plan을 만들고 GenUI surface가 그 결과를 우선 렌더링합니다.'
-                        : 'API key를 넣으면 ADK + GenUI 경로를 바로 시험할 수 있고, 없으면 sample fallback board로 동작합니다.',
+                        ? 'Gemini key is ready. 이 브랜치에서는 GenUI action이 곧바로 ADK rerun으로 연결됩니다.'
+                        : 'API key가 없어도 manual fallback board에서 같은 refine/selection 액션 흐름을 시험할 수 있습니다.',
                     style: Theme.of(context).textTheme.bodyLarge,
                   ),
                 ],
@@ -391,7 +407,12 @@ class _ResultBoard extends StatelessWidget {
       );
     }
 
-    return ManualMealBoard(plan: controller.plan);
+    return ManualMealBoard(
+      plan: controller.plan,
+      isBusy: controller.isLoading,
+      onApplyRefine: controller.applyQuickAction,
+      onSelectMeal: controller.selectMeal,
+    );
   }
 }
 
