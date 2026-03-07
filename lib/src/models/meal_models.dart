@@ -119,6 +119,30 @@ class MealOption {
   final List<String> stepsPreview;
   final String whyThisFits;
 
+  MealOption copyWith({
+    String? id,
+    String? name,
+    String? cuisine,
+    int? cookMinutes,
+    String? difficulty,
+    List<String>? ingredientsUsed,
+    List<String>? missingIngredients,
+    List<String>? stepsPreview,
+    String? whyThisFits,
+  }) {
+    return MealOption(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      cuisine: cuisine ?? this.cuisine,
+      cookMinutes: cookMinutes ?? this.cookMinutes,
+      difficulty: difficulty ?? this.difficulty,
+      ingredientsUsed: ingredientsUsed ?? this.ingredientsUsed,
+      missingIngredients: missingIngredients ?? this.missingIngredients,
+      stepsPreview: stepsPreview ?? this.stepsPreview,
+      whyThisFits: whyThisFits ?? this.whyThisFits,
+    );
+  }
+
   Map<String, Object?> toJson() {
     return <String, Object?>{
       'id': id,
@@ -166,6 +190,24 @@ class MealPlan {
   final List<MealOption> meals;
   final List<ShoppingItem> shoppingShortfall;
   final List<QuickAction> quickActions;
+
+  MealPlan copyWith({
+    String? title,
+    String? summary,
+    String? heroTone,
+    List<MealOption>? meals,
+    List<ShoppingItem>? shoppingShortfall,
+    List<QuickAction>? quickActions,
+  }) {
+    return MealPlan(
+      title: title ?? this.title,
+      summary: summary ?? this.summary,
+      heroTone: heroTone ?? this.heroTone,
+      meals: meals ?? this.meals,
+      shoppingShortfall: shoppingShortfall ?? this.shoppingShortfall,
+      quickActions: quickActions ?? this.quickActions,
+    );
+  }
 
   Map<String, Object?> toJson() {
     return <String, Object?>{

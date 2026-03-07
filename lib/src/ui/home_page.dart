@@ -72,7 +72,7 @@ class _MealPlannerHomePageState extends State<MealPlannerHomePage> {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'Starter 브랜치입니다. 현재는 shell + sample preview만 있고, 다음 체크포인트에서 GenUI surface와 ADK runner를 연결합니다.',
+                          'checkpoint-1-shell입니다. 입력 shell은 완성됐고 결과 패널은 아직 manual preview입니다. 다음 브랜치에서 같은 패널을 GenUI surface로 교체합니다.',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 24),
@@ -91,6 +91,11 @@ class _MealPlannerHomePageState extends State<MealPlannerHomePage> {
                               Expanded(
                                 child: Column(
                                   children: <Widget>[
+                                    _ResultStageCard(
+                                      hasApiKey:
+                                          widget.controller.env.hasApiKey,
+                                    ),
+                                    const SizedBox(height: 20),
                                     ManualMealBoard(
                                       plan: widget.controller.plan,
                                     ),
@@ -110,6 +115,10 @@ class _MealPlannerHomePageState extends State<MealPlannerHomePage> {
                                 controller: widget.controller,
                                 ingredientsController: _ingredientsController,
                                 moodController: _moodController,
+                              ),
+                              const SizedBox(height: 20),
+                              _ResultStageCard(
+                                hasApiKey: widget.controller.env.hasApiKey,
                               ),
                               const SizedBox(height: 20),
                               ManualMealBoard(plan: widget.controller.plan),
@@ -197,8 +206,21 @@ class _ComposerPanel extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'TODO(codelab): checkpoint-1에서 입력 흐름을 정리하고, checkpoint-3에서 이 폼이 ADK request의 실제 입력이 됩니다.',
+              '이 단계에서는 shell만 다듬습니다. 버튼을 누르면 입력값을 반영한 local preview plan이 즉시 갱신됩니다.',
               style: Theme.of(context).textTheme.bodyLarge,
+            ),
+            const SizedBox(height: 18),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children:
+                  const <String>[
+                    '퇴근 후 20분 집밥',
+                    '비 오는 날 따뜻한 메뉴',
+                    '장보기 없이 해결',
+                  ].map((preset) {
+                    return ActionChip(label: Text(preset), onPressed: null);
+                  }).toList(),
             ),
             const SizedBox(height: 20),
             TextField(
@@ -252,6 +274,11 @@ class _ComposerPanel extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
+            Text(
+              'Preference lane',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 10),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -274,7 +301,56 @@ class _ComposerPanel extends StatelessWidget {
             FilledButton(
               onPressed: controller.isLoading ? null : controller.planMeals,
               child: Text(
-                controller.isLoading ? 'Planning…' : 'Run Starter TODO Flow',
+                controller.isLoading
+                    ? 'Refreshing preview…'
+                    : 'Build Shell Preview',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ResultStageCard extends StatelessWidget {
+  const _ResultStageCard({required this.hasApiKey});
+
+  final bool hasApiKey;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          children: <Widget>[
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFE6D7),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: const Icon(Icons.auto_awesome_outlined),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'Result panel status',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    hasApiKey
+                        ? 'Gemini key is ready. checkpoint-2에서 이 패널이 GenUI surface로 바뀝니다.'
+                        : 'API key를 넣으면 checkpoint-2부터 GenUI를 바로 시험할 수 있습니다.',
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
+                ],
               ),
             ),
           ],
