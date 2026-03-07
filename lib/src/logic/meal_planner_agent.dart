@@ -167,7 +167,7 @@ Plan tonight's meal options for this exact situation.
         : env.modelName;
   }
 
-  Future<Map<String, Object?>> _findMealCandidates({
+  Future<Map<String, Object?>> findMealCandidates({
     required String ingredients,
     required String mood,
     required int timeBudget,
@@ -236,7 +236,7 @@ Plan tonight's meal options for this exact situation.
     };
   }
 
-  Map<String, Object?> _suggestSubstitutions({
+  Map<String, Object?> suggestSubstitutions({
     required String ingredient,
     String? dietaryMode,
   }) {
@@ -256,5 +256,31 @@ Plan tonight's meal options for this exact situation.
       'ingredient': ingredient,
       'substitutions': filtered,
     };
+  }
+
+  Future<Map<String, Object?>> _findMealCandidates({
+    required String ingredients,
+    required String mood,
+    required int timeBudget,
+    required int servings,
+    required String dietaryMode,
+  }) async {
+    return findMealCandidates(
+      ingredients: ingredients,
+      mood: mood,
+      timeBudget: timeBudget,
+      servings: servings,
+      dietaryMode: dietaryMode,
+    );
+  }
+
+  Map<String, Object?> _suggestSubstitutions({
+    required String ingredient,
+    String? dietaryMode,
+  }) {
+    return suggestSubstitutions(
+      ingredient: ingredient,
+      dietaryMode: dietaryMode,
+    );
   }
 }

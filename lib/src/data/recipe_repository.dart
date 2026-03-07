@@ -1,11 +1,12 @@
 import 'dart:convert';
 
-import 'package:flutter/services.dart';
+typedef RecipeStringLoader = Future<String> Function(String assetPath);
 
 class RecipeRepository {
-  RecipeRepository({AssetBundle? bundle}) : _bundle = bundle ?? rootBundle;
+  RecipeRepository({required RecipeStringLoader loadString})
+    : _loadString = loadString;
 
-  final AssetBundle _bundle;
+  final RecipeStringLoader _loadString;
 
   List<Map<String, Object?>>? _recipes;
   Map<String, String>? _aliases;
@@ -16,7 +17,7 @@ class RecipeRepository {
     }
 
     final raw =
-        jsonDecode(await _bundle.loadString('assets/data/recipes_seed.json'))
+        jsonDecode(await _loadString('assets/data/recipes_seed.json'))
             as List<Object?>;
     _recipes = raw
         .cast<Map<Object?, Object?>>()
@@ -31,7 +32,7 @@ class RecipeRepository {
     }
 
     final raw =
-        jsonDecode(await _bundle.loadString('assets/data/pantry_aliases.json'))
+        jsonDecode(await _loadString('assets/data/pantry_aliases.json'))
             as Map<Object?, Object?>;
     _aliases = raw.map(
       (key, value) => MapEntry('$key'.toLowerCase(), '$value'),

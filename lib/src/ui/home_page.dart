@@ -91,7 +91,7 @@ class _MealPlannerHomePageState extends State<MealPlannerHomePage> {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'checkpoint-4-events입니다. refine action과 meal selection이 이제 실제 request 변경과 ADK rerun으로 이어지고, manual fallback board도 같은 액션을 공유합니다.',
+                          'final 브랜치입니다. GenUI surface와 manual fallback board가 같은 action loop를 공유하고, refine action과 meal selection은 모두 ADK rerun으로 이어집니다.',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 24),

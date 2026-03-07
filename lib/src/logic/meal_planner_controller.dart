@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:genui/genui.dart';
 import 'package:genui_google_generative_ai/genui_google_generative_ai.dart';
 
@@ -27,7 +28,7 @@ class MealPlannerController extends ChangeNotifier {
       ] {
     _agentService = MealPlannerAgentService(
       env: env,
-      repository: RecipeRepository(),
+      repository: RecipeRepository(loadString: rootBundle.loadString),
       onTrace: _appendTrace,
     );
   }
@@ -39,7 +40,7 @@ class MealPlannerController extends ChangeNotifier {
   bool _isLoading = false;
   bool _isInitializingGenUi = false;
   String? _statusMessage =
-      'checkpoint-4-events: surface action과 manual fallback action이 모두 ADK rerun으로 연결됩니다.';
+      'final: surface action과 manual fallback action이 모두 ADK rerun으로 연결됩니다.';
   String? _genUiError;
   final List<TraceEntry> _traceEntries;
   final List<String> _surfaceIds = <String>[];
