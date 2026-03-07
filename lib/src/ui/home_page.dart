@@ -73,7 +73,7 @@ class _MealPlannerHomePageState extends State<MealPlannerHomePage> {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'checkpoint-1-shell입니다. 입력 shell은 완성됐고 결과 패널은 아직 manual preview입니다. 다음 브랜치에서 같은 패널을 GenUI surface로 교체합니다.',
+                          'checkpoint-3-adk입니다. 입력값을 기반으로 flutter_adk agent가 local recipe tools를 호출하고, 결과는 GenUI surface 또는 manual fallback board로 반영됩니다.',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 24),
@@ -205,7 +205,7 @@ class _ComposerPanel extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              '이 단계에서는 shell만 다듬습니다. 버튼을 누르면 입력값을 반영한 local preview plan이 즉시 갱신됩니다.',
+              '이 단계에서는 ADK 러너까지 연결합니다. 버튼을 누르면 현재 재료와 무드를 바탕으로 local tool 호출을 거쳐 structured meal plan을 생성합니다.',
               style: Theme.of(context).textTheme.bodyLarge,
             ),
             const SizedBox(height: 18),
@@ -300,9 +300,7 @@ class _ComposerPanel extends StatelessWidget {
             FilledButton(
               onPressed: controller.isLoading ? null : controller.planMeals,
               child: Text(
-                controller.isLoading
-                    ? 'Refreshing preview…'
-                    : 'Build Shell Preview',
+                controller.isLoading ? 'Planning tonight…' : 'Run ADK Planner',
               ),
             ),
           ],
@@ -345,8 +343,8 @@ class _ResultStageCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     hasApiKey
-                        ? 'Gemini key is ready. 이 브랜치에서는 manual board 대신 GenUI surface를 우선 사용합니다.'
-                        : 'API key를 넣으면 이 브랜치부터 GenUI surface를 바로 시험할 수 있습니다.',
+                        ? 'Gemini key is ready. 이 브랜치에서는 ADK가 plan을 만들고 GenUI surface가 그 결과를 우선 렌더링합니다.'
+                        : 'API key를 넣으면 ADK + GenUI 경로를 바로 시험할 수 있고, 없으면 sample fallback board로 동작합니다.',
                     style: Theme.of(context).textTheme.bodyLarge,
                   ),
                 ],
