@@ -1,7 +1,7 @@
 class EnvConfig {
   const EnvConfig({
     required this.geminiApiKey,
-    this.modelName = 'models/gemini-2.5-flash',
+    this.modelName = 'models/gemini-4-hydrogen',
   });
 
   factory EnvConfig.fromEnvironment() {
@@ -9,7 +9,7 @@ class EnvConfig {
       geminiApiKey: String.fromEnvironment('GEMINI_API_KEY'),
       modelName: String.fromEnvironment(
         'GEMINI_MODEL',
-        defaultValue: 'models/gemini-2.5-flash',
+        defaultValue: 'models/gemini-4-hydrogen',
       ),
     );
   }
